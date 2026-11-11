@@ -6,9 +6,14 @@ A minimalist task manager with exactly five active tasks, two outcomes (complete
 ## Quick start (developer)
 ```bash
 npm install           # install dependencies
+npm run dev:app       # Expo dev server for Expo Go (scan the QR code)
 npm run web           # Expo web at http://localhost:8081
 npm run check         # type‑check + 101 tests
 ```
+
+`bun run dev:app` starts the same server when using Bun. Run Expo through these
+root scripts: the app lives in `apps/mobile`, and starting Expo from the
+repository root has no app entry and will fail to bundle.
 
 ## Contributing (developer)
 1. **Add a machine** – follow the catalog in `packages/state` and the contract in `AGENTS.md`.

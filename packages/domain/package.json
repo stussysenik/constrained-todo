@@ -1,0 +1,12 @@
+{
+  "name": "@do/domain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure domain model: tasks, the five-slot capacity rule, swipe resolution and insight aggregation.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

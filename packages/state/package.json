@@ -1,0 +1,16 @@
+{
+  "name": "@do/state",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Explicit state machines for every implicit UI state in the app, plus the agent-readable machine catalog.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "dependencies": {
+    "@do/domain": "*",
+    "xstate": "^5.24.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
