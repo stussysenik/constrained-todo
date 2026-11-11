@@ -1,8 +1,26 @@
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import {
+  Pressable,
+  View,
+  type PressableStateCallbackType,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import type { Undoable } from '@do/state';
-import { Icon, Text, useTheme } from '@do/design';
+import {
+  focusRing,
+  Icon,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+} from '@do/design';
 
 export interface UndoBarProps {
   readonly item: Undoable | null;
@@ -21,13 +39,15 @@ export interface UndoBarProps {
  */
 export function UndoBar({ item, error, onUndo, onDismiss }: UndoBarProps) {
   const theme = useTheme();
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(8);
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(reducedMotion ? 1 : 0);
+  const translateY = useSharedValue(reducedMotion ? 0 : 8);
+  const duration = reducedMotion ? theme.motion.duration.instant : theme.motion.duration.fast;
 
   useEffect(() => {
-    opacity.value = withTiming(1, { duration: theme.motion.duration.fast });
-    translateY.value = withTiming(0, { duration: theme.motion.duration.fast });
-  }, [opacity, theme.motion.duration.fast, translateY]);
+    opacity.value = withTiming(1, { duration });
+    translateY.value = withTiming(0, { duration });
+  }, [duration, opacity, translateY]);
 
   const animated = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -36,16 +56,30 @@ export function UndoBar({ item, error, onUndo, onDismiss }: UndoBarProps) {
 
   if (!item && !error) return null;
 
+  const actionStyle = (state: PressableStateCallbackType): StyleProp<ViewStyle> => {
+    const { pressed, hovered, focused } = readInteractionState(state);
+    const target: ViewStyle = {
+      minWidth: theme.layout.controlHeight,
+      height: theme.layout.controlHeight,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.space[2],
+      opacity: interactionOpacity(pressed, hovered),
+    };
+    return [target, focusRing(theme, focused)];
+  };
+
   return (
     <Animated.View
       style={[
         {
           marginHorizontal: theme.layout.gutter,
           marginBottom: theme.space[3],
-          minHeight: 48,
+          minHeight: theme.layout.snackbarHeight,
           borderRadius: theme.radii.lg,
           backgroundColor: theme.colors.inverse,
-          paddingHorizontal: theme.space[4],
+          paddingLeft: theme.space[4],
+          paddingRight: theme.space[2],
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.space[3],
@@ -54,22 +88,36 @@ export function UndoBar({ item, error, onUndo, onDismiss }: UndoBarProps) {
       ]}
       accessibilityLiveRegion="polite"
     >
-      <Icon name="check" size={14} tone="onInverse" />
+      <Icon
+        name={error ? 'close' : item?.resolution === 'done' ? 'check' : 'minus'}
+        size={theme.layout.iconSmall}
+        tone="onInverse"
+      />
       <View style={{ flex: 1 }}>
         <Text variant="caption" tone="onInverse" numberOfLines={1}>
           {error ?? (item?.resolution === 'done' ? 'completed' : 'let go')}
           {error ? '' : ` · ${item?.task.title ?? ''}`}
         </Text>
       </View>
-      {error ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} hitSlop={10}>
-          <Icon name="close" size={16} tone="onInverse" />
-        </Pressable>
-      ) : (
-        <Pressable accessibilityRole="button" accessibilityLabel="Undo" onPress={onUndo} hitSlop={10}>
+      {item ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={error ? 'Try undo again' : 'Undo'}
+          onPress={onUndo}
+          style={actionStyle}
+        >
           <Text variant="micro" uppercase tone="onInverse">
             undo
           </Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          onPress={onDismiss}
+          style={actionStyle}
+        >
+          <Icon name="close" size={theme.layout.iconSmall} tone="onInverse" />
         </Pressable>
       )}
     </Animated.View>

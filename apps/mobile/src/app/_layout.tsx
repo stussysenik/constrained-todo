@@ -37,7 +37,7 @@ function AppGate() {
       <Screen>
         <ErrorNotice
           title="could not open your tasks"
-          message={appSnapshot.context.error ?? 'The local store is unavailable.'}
+          message={appSnapshot.context.error ?? 'the local store is unavailable.'}
           onRetry={() => sendApp({ type: 'RETRY' })}
         />
       </Screen>

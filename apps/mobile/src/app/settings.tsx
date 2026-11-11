@@ -34,7 +34,12 @@ export default function SettingsScreen() {
         left={<Wordmark label="settings" />}
         right={<IconButton name="close" label="Close settings" onPress={() => router.back()} />}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: theme.space[8] }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: theme.space[8] }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        showsVerticalScrollIndicator={false}
+      >
         <Section title="appearance">
           <Segmented
             options={APPEARANCES}
@@ -48,7 +53,11 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="accent">
-          <View style={{ flexDirection: 'row', gap: theme.space[3] }}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Accent"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[3] }}
+          >
             {(Object.keys(ACCENTS) as AccentKey[]).map((key) => {
               const selected = prefs.accent === key;
               return (
@@ -57,6 +66,8 @@ export default function SettingsScreen() {
                   label={ACCENT_LABELS[key]}
                   size="sm"
                   variant={selected ? 'solid' : 'outline'}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
                   onPress={() => setPreferences({ ...prefs, accent: key })}
                 />
               );

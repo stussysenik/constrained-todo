@@ -3,7 +3,15 @@ import { Text } from './Text';
 import { useTheme } from '../ThemeProvider';
 import type { ColorRole } from '../theme';
 
-export type IconName = 'plus' | 'check' | 'close' | 'chevronLeft' | 'chevronRight' | 'grid' | 'sliders';
+export type IconName =
+  | 'plus'
+  | 'minus'
+  | 'check'
+  | 'close'
+  | 'chevronLeft'
+  | 'chevronRight'
+  | 'grid'
+  | 'sliders';
 
 export interface IconProps {
   readonly name: IconName;
@@ -70,6 +78,8 @@ export function Icon({ name, size = 20, tone = 'text' }: IconProps) {
           {bar({ width: stroke, height: size * 0.8, borderRadius: stroke })}
         </>
       ) : null}
+
+      {name === 'minus' ? bar({ width: size * 0.8, height: stroke, borderRadius: stroke }) : null}
 
       {name === 'grid' ? (
         <View style={{ width: size * 0.8, height: size * 0.8, flexDirection: 'row', flexWrap: 'wrap', gap: size * 0.12 }}>

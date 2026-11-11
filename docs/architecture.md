@@ -55,8 +55,9 @@ and there is exactly one copy of every rule.
    splash. The gate wraps the whole navigator, not one route: a cold deep link
    to `/history` or `/settings` cannot reach `useRepository()` before hydration.
    A failure lands in `degraded` with a retry; no screen renders early.
-3. `TodayContent` derives a read model with `useTaskList(repo)`: active tasks,
-   capacity and insights all come from one `listAll()` read.
+3. `useTaskList(repo)` starts `tasksMachine` and exposes one read model: the
+   machine owns pending, empty, ready, refreshing and retryable failure; the
+   hook derives active tasks, capacity and insights from the last good rows.
 4. Each row owns a `taskRowMachine`. Gestures update shared values at 60fps and
    notify the machine only on semantic edges. Committing invokes the injected
    `commit` port, which writes through the repository.
@@ -94,7 +95,10 @@ SQLite database via Node's built-in `node:sqlite`. The SQL that enforces the
 limit is therefore not merely reviewed, it is executed.
 
 Import is all-or-nothing: `parseExportDocument` validates every row before
-`replaceAll` runs inside a transaction.
+`replaceAll` runs inside a transaction. The web snapshot reader is external
+input too, so it runs the same `parseTaskList` validation instead of casting
+`JSON.parse` to a `Snapshot`; a bad row or duplicate id discards the snapshot
+and starts clean.
 
 ## Failure handling
 
@@ -112,8 +116,8 @@ Failures are recoverable in place, never modal:
 - **iOS / Android**: `expo-sqlite` adapter, `expo-haptics`, native share sheet.
 - **Web**: single-page Expo Router build, AsyncStorage snapshot adapter,
   keyboard-operable controls, hover and focus states, download-based export.
-- **Reduced motion**: motion tokens shrink to `instant` (see ADR 0003 for the
-  planned OS-level hook).
+- **Reduced motion**: `useReducedMotion` switches motion-token durations to
+  `instant` for rows, the snackbar, the loading skeleton and the switch.
 - Native folders are generated (Continuous Native Generation). Never edit
   `ios/` or `android/` by hand; configure through `app.json`.
 

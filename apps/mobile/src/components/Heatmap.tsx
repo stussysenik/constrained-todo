@@ -21,10 +21,10 @@ export function Heatmap({ data, weeks = 18, today = Date.now() }: HeatmapProps) 
     <View
       accessibilityRole="image"
       accessibilityLabel={`Activity over the last ${weeks} weeks`}
-      style={{ flexDirection: 'row', gap: 3, width: '100%' }}
+      style={{ flexDirection: 'row', gap: theme.layout.heatmapGap, width: '100%' }}
     >
       {columns.map((column, columnIndex) => (
-        <View key={columnIndex} style={{ flex: 1, gap: 3 }}>
+        <View key={columnIndex} style={{ flex: 1, gap: theme.layout.heatmapGap }}>
           {column.map((day) => {
             const future = day.timestamp > today;
             const empty = day.done === 0 && day.abandoned === 0;
@@ -34,7 +34,7 @@ export function Heatmap({ data, weeks = 18, today = Date.now() }: HeatmapProps) 
                 style={{
                   width: '100%',
                   aspectRatio: 1,
-                  borderRadius: 2,
+                  borderRadius: theme.radii.xs,
                   backgroundColor: future
                     ? 'transparent'
                     : empty
@@ -49,7 +49,7 @@ export function Heatmap({ data, weeks = 18, today = Date.now() }: HeatmapProps) 
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      borderRadius: 2,
+                      borderRadius: theme.radii.xs,
                       borderWidth: theme.layout.hairline,
                       borderColor: theme.colors.textSubtle,
                     }}

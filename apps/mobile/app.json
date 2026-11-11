@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "com.example.do",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/android-icon-foreground.png",

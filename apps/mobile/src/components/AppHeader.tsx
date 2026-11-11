@@ -1,13 +1,22 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type PressableStateCallbackType, type ViewStyle } from 'react-native';
-import { Hairline, Icon, Text, useTheme, type IconName } from '@do/design';
+import { Pressable, View, type ViewStyle } from 'react-native';
+import {
+  focusRing,
+  Hairline,
+  Icon,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+  type IconName,
+} from '@do/design';
 
 export function AppHeader({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   const theme = useTheme();
   return (
     <View
       style={{
-        height: 52,
+        height: theme.layout.headerHeight,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -43,28 +52,21 @@ export function IconButton({ name, label, onPress, tone = 'textMuted' }: IconBut
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={8}
       style={(state) => {
-        const { pressed, hovered, focused } = state as PressableStateCallbackType & {
-          hovered?: boolean;
-          focused?: boolean;
-        };
+        const { pressed, hovered, focused } = readInteractionState(state);
         const base: ViewStyle = {
           width: theme.layout.controlHeight,
           height: theme.layout.controlHeight,
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: theme.radii.full,
-          opacity: pressed ? 0.55 : hovered ? 0.75 : 1,
+          opacity: interactionOpacity(pressed, hovered),
           backgroundColor: pressed ? theme.colors.surface : 'transparent',
         };
-        const focus: ViewStyle = focused
-          ? { outlineColor: theme.colors.focus, outlineWidth: 2, outlineOffset: 2, outlineStyle: 'solid' }
-          : { outlineWidth: 0 };
-        return [base, focus];
+        return [base, focusRing(theme, focused)];
       }}
     >
-      <Icon name={name} size={22} tone={tone} />
+      <Icon name={name} size={theme.layout.iconSize} tone={tone} />
     </Pressable>
   );
 }

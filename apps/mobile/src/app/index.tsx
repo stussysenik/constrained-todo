@@ -11,6 +11,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorNotice } from '../components/ErrorNotice';
 import { Screen } from '../components/Screen';
 import { StatPair } from '../components/StatPair';
+import { TaskListSkeleton } from '../components/TaskListSkeleton';
 import { TaskRow } from '../components/TaskRow';
 import { UndoBar } from '../components/UndoBar';
 import { OnboardingFlow } from '../components/OnboardingFlow';
@@ -45,11 +46,15 @@ function TodayContent() {
   });
 
   useAgentPublish('undo', undoSnapshot.value, { hasItem: Boolean(undoSnapshot.context.item) });
+  useAgentPublish('tasks', store.status, {
+    activeCount: store.tasks.length,
+    hasError: Boolean(store.error),
+  });
 
   const handleResolved = useCallback(
     (task: Task, resolution: Resolution, index: number) => {
       // The write already happened; now re-read the list and offer the reversal.
-      void store.refresh();
+      store.refresh();
       sendUndo({ type: 'SHOW', item: { task, resolution, index } });
     },
     [sendUndo, store],
@@ -61,6 +66,9 @@ function TodayContent() {
 
   const hasHistory = store.insights.doneAllTime + store.insights.abandonedAllTime > 0;
   const undoItem = undoSnapshot.context.item;
+  const pending = store.status === 'idle' || store.status === 'loading';
+  const failed = store.status === 'error';
+  const refreshFailed = !failed && Boolean(store.error);
 
   return (
     <Screen
@@ -91,35 +99,49 @@ function TodayContent() {
 
       <View style={{ paddingTop: theme.space[7], paddingBottom: theme.space[6] }}>
         <StatPair
-          left={{ value: store.capacity.used, label: 'to do' }}
-          right={{ value: store.insights.doneToday, label: 'today' }}
+          left={{ value: pending || failed ? '—' : store.capacity.used, label: 'to do' }}
+          right={{ value: pending || failed ? '—' : store.insights.doneToday, label: 'today' }}
         />
       </View>
 
-      {store.error ? (
-        <ErrorNotice message={store.error} onRetry={() => void store.refresh()} />
-      ) : store.tasks.length === 0 ? (
-        <EmptyState
-          caption={hasHistory ? 'time to relax' : 'add the first thing that matters'}
-          heatmap={hasHistory ? store.insights.heatmap : undefined}
-        />
+      {failed ? (
+        <ErrorNotice message={store.error ?? 'could not read your tasks.'} onRetry={store.refresh} />
+      ) : pending ? (
+        <TaskListSkeleton />
       ) : (
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: theme.space[6] }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {store.tasks.map((task, index) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              index={index}
-              commit={store.commitResolution}
-              onResolved={handleResolved}
-              onError={setRowError}
+        <>
+          {refreshFailed ? (
+            <ErrorNotice
+              inline
+              message={store.error ?? 'could not refresh your tasks.'}
+              onRetry={store.refresh}
             />
-          ))}
-        </ScrollView>
+          ) : null}
+          {store.tasks.length === 0 ? (
+            <EmptyState
+              caption={hasHistory ? 'time to relax' : 'add the first thing that matters'}
+              heatmap={hasHistory ? store.insights.heatmap : undefined}
+            />
+          ) : (
+            <ScrollView
+              contentContainerStyle={{ paddingBottom: theme.space[6] }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              showsVerticalScrollIndicator={false}
+            >
+              {store.tasks.map((task, index) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  index={index}
+                  commit={store.commitResolution}
+                  onResolved={handleResolved}
+                  onError={setRowError}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </>
       )}
     </Screen>
   );

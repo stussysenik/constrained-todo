@@ -10,7 +10,7 @@ import {
   type TaskRepository,
 } from '@do/data';
 import { transferMachine } from '@do/state';
-import { Button, Text, useTheme } from '@do/design';
+import { Button, focusRing, Text, useTheme } from '@do/design';
 import { shareDocument } from '../lib/share';
 import { useAgentPublish } from '../providers/AppProvider';
 
@@ -23,6 +23,7 @@ export function TransferPanel({ repo }: { repo: TaskRepository }) {
   const theme = useTheme();
   const [pasting, setPasting] = useState(false);
   const [draft, setDraft] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
 
   const [snapshot, send] = useMachine(transferMachine, {
     input: {
@@ -82,20 +83,32 @@ export function TransferPanel({ repo }: { repo: TaskRepository }) {
           <TextInput
             value={draft}
             onChangeText={setDraft}
+            onFocus={() => setInputFocused(true)}
+            onBlur={() => setInputFocused(false)}
             multiline
-            placeholder='paste a do export here'
+            placeholder="paste a do export here"
             placeholderTextColor={theme.colors.textSubtle}
+            selectionColor={theme.colors.text}
+            keyboardAppearance={theme.appearance}
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
             accessibilityLabel="Paste export"
-            style={{
-              minHeight: 96,
-              borderWidth: theme.layout.hairline,
-              borderColor: theme.colors.border,
-              borderRadius: theme.radii.md,
-              padding: theme.space[3],
-              color: theme.colors.text,
-              fontSize: theme.type.caption.fontSize,
-              textAlignVertical: 'top',
-            }}
+            style={[
+              {
+                minHeight: theme.space[10],
+                borderWidth: theme.layout.hairline,
+                borderColor: inputFocused ? theme.colors.text : theme.colors.border,
+                borderRadius: theme.radii.md,
+                padding: theme.space[3],
+                color: theme.colors.text,
+                fontSize: theme.type.caption.fontSize,
+                lineHeight: theme.type.caption.lineHeight,
+                textAlignVertical: 'top',
+                outlineWidth: 0,
+              },
+              focusRing(theme, inputFocused),
+            ]}
           />
           <View style={{ flexDirection: 'row', gap: theme.space[2] }}>
             <Button
@@ -163,7 +176,7 @@ export function TransferPanel({ repo }: { repo: TaskRepository }) {
       {snapshot.value === 'error' ? (
         <View style={{ gap: theme.space[2] }}>
           <Text variant="caption" tone="textMuted" accessibilityRole="alert">
-            {snapshot.context.error ?? 'Something went wrong with that file.'}
+            {snapshot.context.error ?? 'something went wrong with that file.'}
           </Text>
           <Button
             label="close"

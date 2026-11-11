@@ -25,7 +25,7 @@ Scandinavian, editorial, monochrome.
 | `RADII` | 0, 2, 4, 8, 12, 20, full | Small radii: the interface should read as printed |
 | `MOTION.duration` | 0, 120, 200, 320, 520 | `fast` for state feedback, `base` for exit, `deliberate` for sheets |
 | `MOTION.easing` | standard, emphasized, exit | Cubic-bezier arrays shared with CSS |
-| `LAYOUT` | content 560, gutter 24, row 60, control 44 | The reading column never exceeds 560pt |
+| `LAYOUT` | content 560, gutter 24, row 60, control 44, header 52, snackbar 48, switch 48×28 | Every control covers the 44pt square; the reading column never exceeds 560pt |
 
 ## Colour
 
@@ -74,9 +74,9 @@ Dynamic type is enabled everywhere (`allowFontScaling`).
 | `Button` | solid / outline / quiet; resolves hover, pressed, focus, disabled |
 | `Pressable` | platform press semantics, 44pt minimum, visible focus |
 | `Hairline` | one physical pixel; the only divider |
-| `Icon` | five monochrome shapes drawn from primitives — no icon dependency |
+| `Icon` | eight monochrome shapes drawn from primitives — no icon dependency |
 | `Stat` | numeral + label, the signature composition |
-| `Screen` | safe area + centred reading column + pinned footer |
+| `Screen` | safe area + centred reading column + keyboard-aware pinned footer |
 
 App-level compositions (`TaskRow`, `CaptureBar`, `Heatmap`, `UndoBar`,
 `EmptyState`) are built only from these primitives.
@@ -84,21 +84,31 @@ App-level compositions (`TaskRow`, `CaptureBar`, `Heatmap`, `UndoBar`,
 ## Motion
 
 - **Rows**: spring back below threshold; `withTiming` out at 200ms when resolved.
-- **Lists**: rows unmount with a layout transition so the remaining slots settle.
-- **Snackbar**: fade/slide in at 120ms, out at 120ms.
+- **Lists**: a resolved row leaves in the direction of its decision; the list
+  re-reads after it reports, so the remaining slots settle without a jump.
+- **Loading**: a five-row skeleton holds the list's geometry while the first
+  local read settles.
+- **Snackbar**: fade/slide in at 120ms; it disappears when resolved, with no
+  second animation to wait through.
+- **Controls**: the switch thumb slides over 120ms; the track changes ink at the
+  same time.
 - **Haptics**: a tick when a swipe arms, a success/warning notification when an
   outcome commits.
-- Nothing bounces twice. Nothing loops. Nothing animates on scroll.
+- Nothing loops for decoration, and nothing animates on scroll. The loading
+  skeleton is the one ambient pulse; it stops as soon as content arrives.
 
-Reduced motion: durations are tokens, so a screen can pass `instant` without
-changing structure. Wiring the OS `prefers-reduced-motion` flag into the provider
-is a known follow-up; the tokens are the seam.
+Reduced motion: `useReducedMotion` swaps every Reanimated duration for
+`MOTION.duration.instant` in rows, the snackbar, the loading skeleton and the
+switch. Structure never changes.
 
 ## Interaction states
 
 Every interactive element is designed in five states: default, hover (web),
 pressed, focus (web + TV), disabled. Disabled is opacity plus an announced
-`accessibilityState`, never colour alone.
+`accessibilityState`, never colour alone. `readInteractionState`, `focusRing`
+and `interactionOpacity` in `@do/design` are the single implementation; controls
+do not re-invent hover or focus. Text fields use a 2px underline that grows on
+focus without changing layout.
 
 ## Writing
 

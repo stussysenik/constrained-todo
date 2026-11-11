@@ -1,6 +1,7 @@
 export * from './tokens';
 export * from './theme';
 export * from './ThemeProvider';
+export * from './interaction';
 export * from './primitives/Box';
 export * from './primitives/Button';
 export * from './primitives/Hairline';

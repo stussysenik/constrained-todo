@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -7,6 +7,7 @@ import Animated, {
   interpolate,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,
@@ -19,7 +20,15 @@ import {
   type Task,
 } from '@do/domain';
 import { taskRowMachine, type TaskRowEvent } from '@do/state';
-import { Hairline, Icon, Text, useTheme } from '@do/design';
+import {
+  focusRing,
+  Hairline,
+  Icon,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+} from '@do/design';
 import { haptic } from '../lib/haptics';
 import { useApp } from '../providers/AppProvider';
 
@@ -40,6 +49,7 @@ export interface TaskRowProps {
 export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowProps) {
   const theme = useTheme();
   const { prefs } = useApp();
+  const reducedMotion = useReducedMotion();
   const [exit, setExit] = useState<Resolution | null>(null);
   const notified = useRef(false);
   const widthRef = useRef(0);
@@ -58,10 +68,12 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
 
   const dispatch = useCallback((event: TaskRowEvent) => send(event), [send]);
   const buzz = useCallback(() => haptic('select', prefs.haptics), [prefs.haptics]);
+  const interactive = snapshot.value === 'resting' || snapshot.value === 'dragging';
 
   const pan = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(interactive)
         .activeOffsetX([-12, 12])
         .failOffsetY([-14, 14])
         // `onStart` (not `onBegin`): a tap must reach the circle, not open a drag.
@@ -107,10 +119,22 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
             Math.abs(event.velocityX) >= SWIPE_VELOCITY_THRESHOLD &&
             Math.sign(event.velocityX) === Math.sign(event.translationX);
           if (Math.abs(event.translationX) < threshold && !flick) {
-            translateX.value = withSpring(0, theme.motion.spring.rest);
+            translateX.value = reducedMotion
+              ? withTiming(0, { duration: theme.motion.duration.instant })
+              : withSpring(0, theme.motion.spring.rest);
           }
         }),
-    [armed, buzz, dispatch, theme.motion.spring.rest, translateX, width],
+    [
+      armed,
+      buzz,
+      dispatch,
+      interactive,
+      reducedMotion,
+      theme.motion.duration.instant,
+      theme.motion.spring.rest,
+      translateX,
+      width,
+    ],
   );
 
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateX: translateX.value }] }));
@@ -129,15 +153,30 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
     const distance = widthRef.current || 400;
     translateX.value = withTiming(
       exit === 'done' ? distance : -distance,
-      { duration: theme.motion.duration.base, easing: Easing.out(Easing.quad) },
+      {
+        duration: reducedMotion ? theme.motion.duration.instant : theme.motion.duration.base,
+        easing: Easing.out(Easing.quad),
+      },
       (finished) => {
         if (finished) runOnJS(onResolved)(task, exit, index);
       },
     );
-  }, [exit, index, onResolved, prefs.haptics, task, theme.motion.duration.base, translateX]);
+  }, [
+    exit,
+    index,
+    onResolved,
+    prefs.haptics,
+    reducedMotion,
+    task,
+    theme.motion.duration.base,
+    theme.motion.duration.instant,
+    translateX,
+  ]);
 
   const committing = snapshot.value === 'committing' || snapshot.value === 'resolved';
   const resting = snapshot.value === 'resting';
+  const completed = committing && snapshot.context.resolution === 'done';
+  const checkboxRing = theme.layout.controlHeight;
 
   return (
     <Animated.View
@@ -149,6 +188,8 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
     >
       <View
         pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         style={{
           position: 'absolute',
           inset: 0,
@@ -184,24 +225,66 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
           >
             <Pressable
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: committing, disabled: !resting }}
+              accessibilityState={{ checked: completed, disabled: !resting }}
+              aria-checked={completed}
+              aria-disabled={!resting}
               accessibilityLabel={`Complete ${task.title}`}
+              accessibilityHint={
+                Platform.OS === 'web'
+                  ? 'Double tap to complete.'
+                  : 'Double tap to complete, or use the let go action'
+              }
+              accessibilityActions={[
+                { name: 'complete', label: 'Complete' },
+                { name: 'letGo', label: 'Let go' },
+              ]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'complete') send({ type: 'TAP' });
+                if (event.nativeEvent.actionName === 'letGo') {
+                  send({ type: 'RESOLVE', resolution: 'abandoned' });
+                }
+              }}
               onPress={() => send({ type: 'TAP' })}
               disabled={!resting}
-              hitSlop={12}
-              style={({ pressed }) => ({
-                width: theme.layout.checkboxSize,
-                height: theme.layout.checkboxSize,
-                borderRadius: theme.layout.checkboxSize / 2,
-                borderWidth: 1.5,
-                borderColor: committing ? theme.colors.text : theme.colors.borderStrong,
-                backgroundColor: committing ? theme.colors.text : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: pressed ? 0.5 : 1,
-              })}
+              style={(state) => {
+                const { focused } = readInteractionState(state);
+                return [
+                  {
+                    width: checkboxRing,
+                    height: checkboxRing,
+                    borderRadius: checkboxRing / 2,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginLeft: -(checkboxRing - theme.layout.checkboxSize) / 2,
+                    marginRight: -(checkboxRing - theme.layout.checkboxSize) / 2,
+                  },
+                  focusRing(theme, focused),
+                ];
+              }}
             >
-              {committing ? <Icon name="check" size={13} tone="onInverse" /> : null}
+              {({ pressed }) => (
+                <View
+                  style={{
+                    width: theme.layout.checkboxSize,
+                    height: theme.layout.checkboxSize,
+                    borderRadius: theme.layout.checkboxSize / 2,
+                    borderWidth: theme.layout.checkboxStroke,
+                    borderColor: committing ? theme.colors.text : theme.colors.borderStrong,
+                    backgroundColor: committing ? theme.colors.text : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.5 : 1,
+                  }}
+                >
+                  {committing ? (
+                    <Icon
+                      name={completed ? 'check' : 'minus'}
+                      size={theme.layout.checkboxIconSize}
+                      tone="onInverse"
+                    />
+                  ) : null}
+                </View>
+              )}
             </Pressable>
 
             <View style={{ flex: 1 }}>
@@ -210,17 +293,56 @@ export function TaskRow({ task, index, commit, onResolved, onError }: TaskRowPro
               </Text>
               {snapshot.value === 'error' ? (
                 <Text variant="caption" tone="textMuted" numberOfLines={1}>
-                  {snapshot.context.error ?? 'Could not update that task.'}
+                  {snapshot.context.error ?? 'could not update that task.'}
                 </Text>
               ) : null}
             </View>
+
+            {Platform.OS === 'web' && resting ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Let go of ${task.title}`}
+                onPress={() => send({ type: 'RESOLVE', resolution: 'abandoned' })}
+                style={(state) => {
+                  const { pressed, hovered, focused } = readInteractionState(state);
+                  return [
+                    {
+                      minWidth: theme.layout.controlHeight,
+                      height: theme.layout.controlHeight,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: theme.space[2],
+                      opacity: interactionOpacity(pressed, hovered),
+                    },
+                    focusRing(theme, focused),
+                  ];
+                }}
+              >
+                <Text variant="micro" uppercase tone="textSubtle">
+                  let go
+                </Text>
+              </Pressable>
+            ) : null}
 
             {snapshot.value === 'error' ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Retry"
                 onPress={() => send({ type: 'RETRY' })}
-                hitSlop={10}
+                style={(state) => {
+                  const { pressed, hovered, focused } = readInteractionState(state);
+                  return [
+                    {
+                      minWidth: theme.layout.controlHeight,
+                      height: theme.layout.controlHeight,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: theme.space[2],
+                      opacity: interactionOpacity(pressed, hovered),
+                    },
+                    focusRing(theme, focused),
+                  ];
+                }}
               >
                 <Text variant="micro" uppercase tone="textMuted">
                   retry

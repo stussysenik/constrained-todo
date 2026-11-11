@@ -33,17 +33,26 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 const KEY = 'do.preferences.v1';
 
-function sanitize(value: Partial<Preferences> | null | undefined): Preferences {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isAccent(value: unknown): value is AccentKey {
+  return typeof value === 'string' && Object.hasOwn(ACCENTS, value);
+}
+
+function sanitize(value: unknown): Preferences {
+  const record = isRecord(value) ? value : {};
   const appearance =
-    value?.appearance === 'light' || value?.appearance === 'dark' || value?.appearance === 'system'
-      ? value.appearance
+    record.appearance === 'light' || record.appearance === 'dark' || record.appearance === 'system'
+      ? record.appearance
       : DEFAULT_PREFERENCES.appearance;
-  const accent =
-    value?.accent && value.accent in ACCENTS ? value.accent : DEFAULT_PREFERENCES.accent;
+  const accent = isAccent(record.accent) ? record.accent : DEFAULT_PREFERENCES.accent;
   return {
     appearance,
-    haptics: typeof value?.haptics === 'boolean' ? value.haptics : DEFAULT_PREFERENCES.haptics,
-    onboarded: typeof value?.onboarded === 'boolean' ? value.onboarded : DEFAULT_PREFERENCES.onboarded,
+    haptics: typeof record.haptics === 'boolean' ? record.haptics : DEFAULT_PREFERENCES.haptics,
+    onboarded:
+      typeof record.onboarded === 'boolean' ? record.onboarded : DEFAULT_PREFERENCES.onboarded,
     accent,
   };
 }
@@ -52,10 +61,10 @@ export async function loadPreferences(): Promise<Preferences> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return DEFAULT_PREFERENCES;
-    return sanitize(JSON.parse(raw) as Partial<Preferences>);
+    return sanitize(JSON.parse(raw));
   } catch (error) {
     // Preferences are cosmetic: fall back to defaults, but leave a trace.
-    console.warn('[do] Could not read preferences', error);
+    console.warn('[do] could not read preferences', error);
     return DEFAULT_PREFERENCES;
   }
 }
@@ -64,6 +73,6 @@ export async function savePreferences(preferences: Preferences): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(preferences));
   } catch (error) {
-    console.warn('[do] Could not save preferences', error);
+    console.warn('[do] could not save preferences', error);
   }
 }

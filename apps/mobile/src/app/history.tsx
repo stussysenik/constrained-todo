@@ -59,7 +59,7 @@ export default function HistoryScreen() {
 
       {snapshot.value === 'error' ? (
         <ErrorNotice
-          message={snapshot.context.error ?? 'Could not read your history.'}
+          message={snapshot.context.error ?? 'could not read your history.'}
           onRetry={() => send({ type: 'RETRY' })}
         />
       ) : !data ? (
@@ -67,15 +67,29 @@ export default function HistoryScreen() {
           {[0.4, 0.28, 0.34].map((width, index) => (
             <View
               key={index}
-              style={{ height: 12, width: `${width * 100}%`, backgroundColor: theme.colors.border, borderRadius: 6 }}
+              style={{
+                height: theme.space[3],
+                width: `${width * 100}%`,
+                backgroundColor: theme.colors.border,
+                borderRadius: theme.radii.sm,
+              }}
             />
           ))}
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{ paddingBottom: theme.space[8] }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
+          {snapshot.context.error ? (
+            <ErrorNotice
+              inline
+              message={snapshot.context.error}
+              onRetry={() => send({ type: 'REFRESH' })}
+            />
+          ) : null}
           <View
             style={{
               flexDirection: 'row',
@@ -142,10 +156,10 @@ export default function HistoryScreen() {
                         alignItems: 'center',
                         gap: theme.space[3],
                         paddingHorizontal: theme.layout.gutter,
-                        height: 44,
+                        height: theme.layout.controlHeight,
                       }}
                     >
-                      <Text variant="caption" tone="textSubtle" style={{ width: 14 }}>
+                      <Text variant="caption" tone="textSubtle" style={{ width: theme.space[4] }}>
                         {task.status === 'done' ? '✓' : '—'}
                       </Text>
                       <Text

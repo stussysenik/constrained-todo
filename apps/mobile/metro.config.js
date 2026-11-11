@@ -13,4 +13,8 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 
+// expo-sqlite's web worker imports its WASM runtime as a module. Web still uses
+// the KV adapter at runtime, but Metro resolves the native package graph first.
+config.resolver.assetExts.push('wasm');
+
 module.exports = config;

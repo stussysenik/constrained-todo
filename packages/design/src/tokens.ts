@@ -45,6 +45,8 @@ export const TYPE = {
   statement: { fontSize: 26, lineHeight: 32, letterSpacing: -0.6, weight: '400' },
   /** The oversized numerals that open every screen. */
   numeral: { fontSize: 56, lineHeight: 60, letterSpacing: -2.8, weight: '500' },
+  /** The single decorative mark in the empty state. */
+  glyph: { fontSize: 64, lineHeight: 70, letterSpacing: -3.2, weight: '300' },
 } as const satisfies Record<string, TypeToken>;
 
 export type TypeVariant = keyof typeof TYPE;
@@ -73,12 +75,24 @@ export const LAYOUT = {
   /** Reading width. Wider than this and the calm breaks down. */
   contentMaxWidth: 560,
   gutter: 24,
+  headerHeight: 52,
   taskRowHeight: 60,
+  snackbarHeight: 48,
+  /** The Apple minimum: every control must cover this square. */
   controlHeight: 44,
   iconSize: 20,
+  iconSmall: 16,
   checkboxSize: 22,
+  checkboxStroke: 1.5,
+  checkboxIconSize: 14,
+  switchWidth: 48,
+  switchHeight: 28,
+  switchThumb: 20,
+  focusRingWidth: 2,
+  focusRingOffset: 2,
   hairline: 1,
   heatmapWeeks: 18,
+  heatmapGap: 3,
 } as const;
 
 /** 12-step neutral ramps, Radix-shaped but anchored on true black for dark. */

@@ -1,7 +1,14 @@
 import { Pressable, View } from 'react-native';
 import { useMachine } from '@xstate/react';
 import { onboardingMachine, type OnboardingStep } from '@do/state';
-import { Button, Text, useTheme } from '@do/design';
+import {
+  Button,
+  focusRing,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+} from '@do/design';
 import { Screen } from './Screen';
 import { useAgentPublish } from '../providers/AppProvider';
 
@@ -50,13 +57,23 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
               onPress={() => (step === 'firstTask' ? send({ type: 'FINISH' }) : send({ type: 'NEXT' }))}
             />
           </View>
-          <View style={{ flexDirection: 'row', gap: theme.space[1] }}>
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel="Introduction progress"
+            accessibilityValue={{
+              min: 1,
+              max: 3,
+              now: (['welcome', 'limit', 'firstTask'] as const).indexOf(step) + 1,
+            }}
+            style={{ flexDirection: 'row', gap: theme.space[1] }}
+          >
             {(['welcome', 'limit', 'firstTask'] as const).map((entry) => (
               <View
                 key={entry}
                 style={{
                   flex: 1,
-                  height: 2,
+                  height: theme.space[1],
                   backgroundColor: snapshot.context.visited.includes(entry)
                     ? theme.colors.text
                     : theme.colors.border,
@@ -79,7 +96,24 @@ export function OnboardingFlow({ onDone }: { onDone: () => void }) {
         <Text variant="micro" uppercase tone="textMuted">
           do · {step === 'firstTask' ? '3' : step === 'limit' ? '2' : '1'} of 3
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Skip introduction" onPress={() => send({ type: 'FINISH' })} hitSlop={10}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Skip introduction"
+          onPress={() => send({ type: 'FINISH' })}
+          style={(state) => {
+            const { pressed, hovered, focused } = readInteractionState(state);
+            return [
+              {
+                minWidth: theme.layout.controlHeight,
+                height: theme.layout.controlHeight,
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                opacity: interactionOpacity(pressed, hovered),
+              },
+              focusRing(theme, focused),
+            ];
+          }}
+        >
           <Text variant="micro" uppercase tone="textSubtle">
             skip
           </Text>

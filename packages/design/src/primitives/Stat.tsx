@@ -14,11 +14,22 @@ export interface StatProps {
  */
 export function Stat({ value, label, tone = 'text' }: StatProps) {
   return (
-    <View style={{ alignItems: 'center', minWidth: 96 }} accessibilityRole="text" accessibilityLabel={`${value} ${label}`}>
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${value} ${label}`}
+      style={{ alignItems: 'center', minWidth: 96 }}
+    >
       <Text variant="numeral" tone={tone} tabular accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {value}
       </Text>
-      <Text variant="body" tone={tone === 'inverse' ? 'onInverse' : 'textMuted'} style={{ marginTop: space(1) }}>
+      <Text
+        variant="body"
+        tone={tone === 'inverse' ? 'onInverse' : 'textMuted'}
+        style={{ marginTop: space(1) }}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         {label}
       </Text>
     </View>

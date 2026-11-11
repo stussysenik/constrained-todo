@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useMachine } from '@xstate/react';
 import type { TaskRepository } from '@do/data';
 import {
   activeTasks,
@@ -9,15 +10,18 @@ import {
   type Resolution,
   type Task,
 } from '@do/domain';
-import type { Undoable } from '@do/state';
+import { tasksMachine, type Undoable } from '@do/state';
+
+export type TaskListStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'refreshing' | 'error';
 
 export interface TaskListState {
   readonly tasks: readonly Task[];
   readonly capacity: Capacity;
   readonly insights: Insights;
-  readonly loaded: boolean;
+  readonly status: TaskListStatus;
+  readonly refreshing: boolean;
   readonly error: string | null;
-  readonly refresh: () => Promise<void>;
+  readonly refresh: () => void;
   readonly addTask: (title: string) => Promise<Task>;
   /**
    * Writes the outcome without re-reading the list. The row stays mounted long
@@ -28,38 +32,32 @@ export interface TaskListState {
 }
 
 /**
- * One read model for the whole app. It is intentionally *not* an optimistic
- * cache: local reads are sub-millisecond, and the gesture machine already gives
- * the row its 60fps feedback. A second cache would only create a second truth.
+ * One read model for the whole app. The machine owns whether the list is
+ * pending, empty, ready or stale; this hook only derives the five-slot view
+ * from the last good rows. It is intentionally *not* an optimistic cache:
+ * local reads are sub-millisecond, and the gesture machine already gives the
+ * row its 60fps feedback. A second cache would only create a second truth.
  */
 export function useTaskList(repo: TaskRepository): TaskListState {
-  const [all, setAll] = useState<readonly Task[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    try {
-      const tasks = await repo.listAll();
-      setAll(tasks);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not read your tasks.');
-    } finally {
-      setLoaded(true);
-    }
-  }, [repo]);
+  const [snapshot, send] = useMachine(tasksMachine, {
+    input: { load: () => repo.listAll() },
+  });
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    send({ type: 'LOAD' });
+  }, [send]);
+
+  const refresh = useCallback(() => {
+    send({ type: 'REFRESH' });
+  }, [send]);
 
   const addTask = useCallback(
     async (title: string) => {
       const task = await repo.add(title);
-      await refresh();
+      send({ type: 'REFRESH' });
       return task;
     },
-    [repo, refresh],
+    [repo, send],
   );
 
   const commitResolution = useCallback(
@@ -72,14 +70,26 @@ export function useTaskList(repo: TaskRepository): TaskListState {
   const restoreTask = useCallback(
     async (item: Undoable) => {
       await repo.restore(item.task, item.index);
-      await refresh();
+      send({ type: 'REFRESH' });
     },
-    [repo, refresh],
+    [repo, send],
   );
 
+  const all = snapshot.context.tasks;
   const tasks = useMemo(() => activeTasks(all), [all]);
   const capacity = useMemo(() => capacityOf(tasks), [tasks]);
   const insights = useMemo(() => summarize(all, Date.now()), [all]);
 
-  return { tasks, capacity, insights, loaded, error, refresh, addTask, commitResolution, restoreTask };
+  return {
+    tasks,
+    capacity,
+    insights,
+    status: snapshot.value,
+    refreshing: snapshot.value === 'refreshing',
+    error: snapshot.context.error,
+    refresh,
+    addTask,
+    commitResolution,
+    restoreTask,
+  };
 }

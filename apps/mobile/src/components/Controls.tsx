@@ -1,5 +1,13 @@
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, useTheme } from '@do/design';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import {
+  focusRing,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+} from '@do/design';
 
 export interface SegmentedOption<T extends string> {
   readonly value: T;
@@ -18,15 +26,16 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   const theme = useTheme();
   return (
     <View
-      accessibilityRole="tablist"
+      accessibilityRole="radiogroup"
       accessibilityLabel={label}
       style={{
         flexDirection: 'row',
         borderWidth: theme.layout.hairline,
         borderColor: theme.colors.border,
         borderRadius: theme.radii.full,
-        padding: 2,
-        gap: 2,
+        padding: theme.space[1],
+        gap: theme.space[1],
+        alignSelf: 'flex-start',
       }}
     >
       {options.map((option) => {
@@ -34,15 +43,30 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
         return (
           <Pressable
             key={option.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}
-            style={{
-              paddingHorizontal: theme.space[3],
-              paddingVertical: theme.space[2],
-              borderRadius: theme.radii.full,
-              backgroundColor: selected ? theme.colors.inverse : 'transparent',
+            style={(state) => {
+              const { pressed, hovered, focused } = readInteractionState(state);
+              return [
+                {
+                  minHeight: theme.layout.controlHeight,
+                  paddingHorizontal: theme.space[3],
+                  borderRadius: theme.radii.full,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: selected
+                    ? theme.colors.inverse
+                    : hovered
+                      ? theme.colors.surface
+                      : 'transparent',
+                  opacity: interactionOpacity(pressed, hovered && !selected),
+                },
+                focusRing(theme, focused),
+              ];
             }}
           >
             <Text variant="label" tone={selected ? 'onInverse' : 'textMuted'}>
@@ -64,34 +88,66 @@ export interface ToggleProps {
 /** A switch with a hairline track, so it belongs to the same drawing. */
 export function Toggle({ value, onChange, label }: ToggleProps) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  const progress = useSharedValue(value ? 1 : 0);
+  const distance = theme.layout.switchWidth - theme.layout.switchThumb - theme.space[1] * 2;
+
+  useEffect(() => {
+    progress.value = withTiming(value ? 1 : 0, {
+      duration: reducedMotion ? theme.motion.duration.instant : theme.motion.duration.fast,
+    });
+  }, [progress, reducedMotion, theme.motion.duration.fast, theme.motion.duration.instant, value]);
+
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * distance }],
+  }));
+
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={label}
-      aria-checked={value}
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       onPress={() => onChange(!value)}
-      hitSlop={8}
-      style={{
-        width: 48,
-        height: 28,
-        borderRadius: theme.radii.full,
-        borderWidth: theme.layout.hairline,
-        borderColor: value ? theme.colors.text : theme.colors.borderStrong,
-        backgroundColor: value ? theme.colors.text : 'transparent',
-        justifyContent: 'center',
-        paddingHorizontal: 3,
-        alignItems: value ? 'flex-end' : 'flex-start',
+      style={(state) => {
+        const { pressed, hovered, focused } = readInteractionState(state);
+        return [
+          {
+            width: theme.layout.switchWidth,
+            height: theme.layout.controlHeight,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: interactionOpacity(pressed, hovered),
+          },
+          focusRing(theme, focused),
+        ];
       }}
     >
       <View
+        pointerEvents="none"
         style={{
-          width: 20,
-          height: 20,
-          borderRadius: 10,
-          backgroundColor: value ? theme.colors.onInverse : theme.colors.borderStrong,
+          width: theme.layout.switchWidth,
+          height: theme.layout.switchHeight,
+          borderRadius: theme.radii.full,
+          borderWidth: theme.layout.hairline,
+          borderColor: value ? theme.colors.text : theme.colors.borderStrong,
+          backgroundColor: value ? theme.colors.text : 'transparent',
+          justifyContent: 'center',
+          paddingHorizontal: theme.space[1],
         }}
-      />
+      >
+        <Animated.View
+          style={[
+            {
+              width: theme.layout.switchThumb,
+              height: theme.layout.switchThumb,
+              borderRadius: theme.radii.full,
+              backgroundColor: value ? theme.colors.onInverse : theme.colors.borderStrong,
+            },
+            thumb,
+          ]}
+        />
+      </View>
     </Pressable>
   );
 }

@@ -1,9 +1,24 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Keyboard, Pressable, TextInput, View } from 'react-native';
 import { useMachine } from '@xstate/react';
-import { capacityOf, validateTitle, type Capacity, type Task } from '@do/domain';
+import {
+  capacityOf,
+  TASK_TITLE_MAX_LENGTH,
+  validateTitle,
+  type Capacity,
+  type Task,
+} from '@do/domain';
 import { captureMachine } from '@do/state';
-import { Button, Hairline, Icon, Text, useTheme } from '@do/design';
+import {
+  Button,
+  focusRing,
+  Hairline,
+  Icon,
+  interactionOpacity,
+  readInteractionState,
+  Text,
+  useTheme,
+} from '@do/design';
 import { haptic } from '../lib/haptics';
 import { useAgentPublish, useApp } from '../providers/AppProvider';
 
@@ -16,11 +31,14 @@ export interface CaptureBarProps {
 /**
  * The composer renders one machine state at a time. It never needs to ask
  * "am I saving?" or "am I full?": those are states, not flags.
+ *
+ * Focus is the interface here. Opening the composer mounts a focused field
+ * (`autoFocus`) instead of racing a timer, and the field's underline grows to
+ * 2px without changing layout. Closing always puts the keyboard away.
  */
 export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
   const theme = useTheme();
   const { prefs } = useApp();
-  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
 
   const [snapshot, send] = useMachine(captureMachine, {
@@ -34,17 +52,10 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
 
   useAgentPublish('capture', snapshot.value, { issue: snapshot.context.issue });
 
-  useEffect(() => {
-    send({ type: 'CAPACITY', capacity });
-  }, [capacity, send]);
-
-  useEffect(() => {
-    if (snapshot.value === 'composing') {
-      const timer = setTimeout(() => inputRef.current?.focus(), 40);
-      return () => clearTimeout(timer);
-    }
-    return undefined;
-  }, [snapshot.value]);
+  const close = () => {
+    Keyboard.dismiss();
+    send({ type: 'CLOSE' });
+  };
 
   const draft = snapshot.context.draft;
   const valid = validateTitle(draft).ok && !capacity.isFull;
@@ -55,18 +66,25 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add a task"
+          accessibilityState={{ disabled: snapshot.value === 'saving' }}
           onPress={() => send({ type: 'OPEN', capacity })}
           disabled={snapshot.value === 'saving'}
-          style={({ pressed }) => ({
-            height: 60,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.space[3],
-            paddingHorizontal: theme.layout.gutter,
-            opacity: pressed ? 0.55 : 1,
-          })}
+          style={(state) => {
+            const { pressed, hovered, focused: isFocused } = readInteractionState(state);
+            return [
+              {
+                height: theme.layout.taskRowHeight,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.space[3],
+                paddingHorizontal: theme.layout.gutter,
+                opacity: interactionOpacity(pressed, hovered),
+              },
+              focusRing(theme, isFocused),
+            ];
+          }}
         >
-          <Icon name="plus" size={18} tone="textMuted" />
+          <Icon name="plus" size={theme.layout.iconSize} tone="textMuted" />
           <Text variant="body" tone="textMuted">
             {snapshot.value === 'saving' ? 'saving…' : 'add a task'}
           </Text>
@@ -79,6 +97,7 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
 
       {snapshot.value === 'atCapacity' ? (
         <View
+          accessibilityLiveRegion="polite"
           style={{
             paddingHorizontal: theme.layout.gutter,
             paddingVertical: theme.space[4],
@@ -90,8 +109,25 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
               five is the limit.
             </Text>
             <View style={{ flex: 1 }} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => send({ type: 'CLOSE' })} hitSlop={10}>
-              <Icon name="close" size={18} tone="textMuted" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={close}
+              style={(state) => {
+                const { pressed, hovered, focused: isFocused } = readInteractionState(state);
+                return [
+                  {
+                    width: theme.layout.controlHeight,
+                    height: theme.layout.controlHeight,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: interactionOpacity(pressed, hovered),
+                  },
+                  focusRing(theme, isFocused),
+                ];
+              }}
+            >
+              <Icon name="close" size={theme.layout.iconSize} tone="textMuted" />
             </Pressable>
           </View>
           <Text variant="caption" tone="textMuted">
@@ -101,41 +137,81 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
       ) : null}
 
       {snapshot.value === 'composing' || snapshot.value === 'error' ? (
-        <View style={{ paddingHorizontal: theme.layout.gutter, paddingVertical: theme.space[3], gap: theme.space[2] }}>
+        <View
+          style={{
+            paddingHorizontal: theme.layout.gutter,
+            paddingVertical: theme.space[3],
+            gap: theme.space[2],
+          }}
+        >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
-            <TextInput
-              ref={inputRef}
-              value={draft}
-              onChangeText={(value) => send({ type: 'CHANGE', value })}
-              onSubmitEditing={() => send({ type: 'SUBMIT' })}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              placeholder="what matters?"
-              placeholderTextColor={theme.colors.textSubtle}
-              selectionColor={theme.colors.text}
-              returnKeyType="done"
-              autoCapitalize="sentences"
-              maxLength={160}
-              accessibilityLabel="New task"
-              style={{
-                flex: 1,
-                color: theme.colors.text,
-                fontSize: theme.type.title.fontSize,
-                fontWeight: '400',
-                paddingVertical: theme.space[2],
-                borderBottomWidth: theme.layout.hairline,
-                borderBottomColor: focused ? theme.colors.text : theme.colors.border,
-                // Suppress the browser's default ring; the underline is the focus cue.
-                outlineWidth: 0,
-              }}
-            />
+            <View style={{ flex: 1 }}>
+              <TextInput
+                autoFocus
+                value={draft}
+                onChangeText={(value) => send({ type: 'CHANGE', value })}
+                onSubmitEditing={() => send({ type: 'SUBMIT' })}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onKeyPress={(event) => {
+                  if (event.nativeEvent.key === 'Escape') close();
+                }}
+                placeholder="what matters?"
+                placeholderTextColor={theme.colors.textSubtle}
+                selectionColor={theme.colors.text}
+                keyboardAppearance={theme.appearance}
+                returnKeyType="done"
+                autoCapitalize="sentences"
+                autoComplete="off"
+                textContentType="none"
+                underlineColorAndroid="transparent"
+                maxLength={TASK_TITLE_MAX_LENGTH}
+                accessibilityLabel="New task"
+                accessibilityHint="Press done to add the task"
+                style={{
+                  color: theme.colors.text,
+                  fontSize: theme.type.title.fontSize,
+                  lineHeight: theme.type.title.lineHeight,
+                  letterSpacing: theme.type.title.letterSpacing,
+                  paddingVertical: theme.space[2],
+                  borderBottomWidth: theme.layout.hairline,
+                  borderBottomColor: theme.colors.border,
+                  // The underline below is the focus cue; the browser ring doubles it.
+                  outlineWidth: 0,
+                }}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: theme.layout.focusRingWidth,
+                  backgroundColor: theme.colors.text,
+                  opacity: focused ? 1 : 0,
+                }}
+              />
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close composer"
-              onPress={() => send({ type: 'CLOSE' })}
-              hitSlop={10}
+              onPress={close}
+              style={(state) => {
+                const { pressed, hovered, focused: isFocused } = readInteractionState(state);
+                return [
+                  {
+                    width: theme.layout.controlHeight,
+                    height: theme.layout.controlHeight,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: interactionOpacity(pressed, hovered),
+                  },
+                  focusRing(theme, isFocused),
+                ];
+              }}
             >
-              <Icon name="close" size={18} tone="textMuted" />
+              <Icon name="close" size={theme.layout.iconSize} tone="textMuted" />
             </Pressable>
             <Button
               label={snapshot.value === 'error' ? 'retry' : 'add'}
@@ -148,10 +224,10 @@ export function CaptureBar({ capacity, onCreate, onCreated }: CaptureBarProps) {
 
           {snapshot.value === 'error' ? (
             <Text variant="caption" tone="textMuted" accessibilityRole="alert">
-              {snapshot.context.error ?? 'Could not save that task.'} Your draft is safe.
+              {snapshot.context.error ?? 'could not save that task.'} your draft is safe.
             </Text>
           ) : snapshot.context.issue ? (
-            <Text variant="caption" tone="textMuted">
+            <Text variant="caption" tone="textMuted" accessibilityLiveRegion="polite">
               {snapshot.context.issue === 'empty' ? 'write something first.' : 'that title is too long.'}
             </Text>
           ) : null}
