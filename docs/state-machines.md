@@ -98,6 +98,26 @@ Loading, ready, empty, refreshing and retryable error states for the history scr
 
 Tests: `packages/state/src/machines.test.ts` (insights).
 
+## tasks — Today task list read
+
+The first read, an explicit empty list, refresh, and retryable read failure for the home screen.
+
+**Replaces:** `tasks = []` + `loaded` + `error`, where a pending read was indistinguishable from completion.
+
+**States:** `empty`, `error`, `idle`, `loading`, `ready`, `refreshing`
+
+**Events:** `LOAD`, `REFRESH`, `RETRY`
+
+**Guarantees**
+
+- The reward state never appears before the first read settles.
+- Refreshing keeps the last good rows on screen instead of blanking the list.
+- A failed refresh surfaces the error without discarding local data.
+- A write that requests a refresh during a read restarts the read, never leaving stale rows.
+- A first read that fails has a retry path, not a permanent empty screen.
+
+Tests: `packages/state/src/machines.test.ts` (tasks).
+
 ## onboarding — First-run walkthrough
 
 Three named steps with a visited stack so back always lands on a screen already seen.

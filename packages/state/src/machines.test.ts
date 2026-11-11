@@ -6,6 +6,7 @@ import { captureMachine, type CapturePorts } from './capture';
 import { insightsMachine, type InsightsData } from './insights';
 import { onboardingMachine } from './onboarding';
 import { taskRowMachine, type TaskRowPorts } from './task-row';
+import { tasksMachine } from './tasks';
 import { transferMachine, type TransferPorts } from './transfer';
 import { undoMachine, UNDO_WINDOW_MS, type UndoPorts } from './undo';
 
@@ -401,6 +402,106 @@ describe('insights machine', () => {
     await settle();
     expect(actor.getSnapshot().value).toBe('ready');
     expect(actor.getSnapshot().context.data).toEqual(data);
+    expect(actor.getSnapshot().context.error).toBe('Offline');
+  });
+});
+
+describe('tasks machine', () => {
+  const tasks = [task()];
+
+  it('does not expose an empty list before the first read settles', async () => {
+    const pending = deferred<readonly Task[]>();
+    const actor = createActor(tasksMachine, { input: { load: () => pending.promise } }).start();
+
+    expect(actor.getSnapshot().value).toBe('idle');
+    actor.send({ type: 'LOAD' });
+    expect(actor.getSnapshot().value).toBe('loading');
+
+    pending.resolve(tasks);
+    await settle();
+    expect(actor.getSnapshot().value).toBe('ready');
+  });
+
+  it('distinguishes a settled empty list from a pending one', async () => {
+    const actor = createActor(tasksMachine, { input: { load: async () => [] } }).start();
+    actor.send({ type: 'LOAD' });
+    await settle();
+    expect(actor.getSnapshot().value).toBe('empty');
+  });
+
+  it('retries after a failed first read', async () => {
+    const load = vi
+      .fn<() => Promise<readonly Task[]>>()
+      .mockRejectedValueOnce(new Error('Unreadable store'))
+      .mockResolvedValueOnce(tasks);
+    const actor = createActor(tasksMachine, { input: { load } }).start();
+
+    actor.send({ type: 'LOAD' });
+    await settle();
+    expect(actor.getSnapshot().value).toBe('error');
+
+    actor.send({ type: 'RETRY' });
+    await settle();
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context.tasks).toEqual(tasks);
+  });
+
+  it('keeps the last good rows when a refresh fails', async () => {
+    const load = vi
+      .fn<() => Promise<readonly Task[]>>()
+      .mockResolvedValueOnce(tasks)
+      .mockRejectedValueOnce(new Error('Offline'));
+    const actor = createActor(tasksMachine, { input: { load } }).start();
+
+    actor.send({ type: 'LOAD' });
+    await settle();
+    actor.send({ type: 'REFRESH' });
+    expect(actor.getSnapshot().value).toBe('refreshing');
+    expect(actor.getSnapshot().context.tasks).toEqual(tasks);
+
+    await settle();
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context.tasks).toEqual(tasks);
+    expect(actor.getSnapshot().context.error).toBe('Offline');
+  });
+
+  it('restarts a read when a write asks for a refresh mid-flight', async () => {
+    const first = deferred<readonly Task[]>();
+    const second = deferred<readonly Task[]>();
+    const load = vi
+      .fn<() => Promise<readonly Task[]>>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const actor = createActor(tasksMachine, { input: { load } }).start();
+
+    actor.send({ type: 'LOAD' });
+    expect(actor.getSnapshot().value).toBe('loading');
+
+    actor.send({ type: 'REFRESH' });
+    first.resolve([]);
+    await settle();
+    expect(actor.getSnapshot().value).toBe('loading');
+
+    second.resolve(tasks);
+    await settle();
+    expect(actor.getSnapshot().value).toBe('ready');
+    expect(actor.getSnapshot().context.tasks).toEqual(tasks);
+  });
+
+  it('keeps a settled empty list empty when a refresh fails', async () => {
+    const load = vi
+      .fn<() => Promise<readonly Task[]>>()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error('Offline'));
+    const actor = createActor(tasksMachine, { input: { load } }).start();
+
+    actor.send({ type: 'LOAD' });
+    await settle();
+    expect(actor.getSnapshot().value).toBe('empty');
+
+    actor.send({ type: 'REFRESH' });
+    await settle();
+    expect(actor.getSnapshot().value).toBe('empty');
     expect(actor.getSnapshot().context.error).toBe('Offline');
   });
 });

@@ -90,6 +90,21 @@ export const MACHINE_CATALOG: readonly MachineDoc[] = [
     ],
   },
   {
+    id: 'tasks',
+    title: 'Today task list read',
+    summary: 'The first read, an explicit empty list, refresh, and retryable read failure for the home screen.',
+    replaced: '`tasks = []` + `loaded` + `error`, where a pending read was indistinguishable from completion.',
+    states: ['idle', 'loading', 'ready', 'empty', 'refreshing', 'error'],
+    events: ['LOAD', 'REFRESH', 'RETRY'],
+    guarantees: [
+      'The reward state never appears before the first read settles.',
+      'Refreshing keeps the last good rows on screen instead of blanking the list.',
+      'A failed refresh surfaces the error without discarding local data.',
+      'A write that requests a refresh during a read restarts the read, never leaving stale rows.',
+      'A first read that fails has a retry path, not a permanent empty screen.',
+    ],
+  },
+  {
     id: 'onboarding',
     title: 'First-run walkthrough',
     summary: 'Three named steps with a visited stack so back always lands on a screen already seen.',

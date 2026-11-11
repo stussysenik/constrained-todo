@@ -4,6 +4,7 @@ import { captureMachine } from './capture';
 import { insightsMachine } from './insights';
 import { onboardingMachine } from './onboarding';
 import { taskRowMachine } from './task-row';
+import { tasksMachine } from './tasks';
 import { transferMachine } from './transfer';
 import { undoMachine } from './undo';
 
@@ -18,6 +19,7 @@ export const MACHINE_REGISTRY = {
   taskRow: taskRowMachine,
   undo: undoMachine,
   insights: insightsMachine,
+  tasks: tasksMachine,
   onboarding: onboardingMachine,
   transfer: transferMachine,
 } satisfies Record<string, AnyStateMachine>;

@@ -6,5 +6,6 @@ export * from './insights';
 export * from './onboarding';
 export * from './registry';
 export * from './task-row';
+export * from './tasks';
 export * from './transfer';
 export * from './undo';
