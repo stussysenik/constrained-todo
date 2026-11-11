@@ -41,24 +41,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function parseTask(value: unknown, index: number): Task {
-  if (!isRecord(value)) throw new ImportError(`Task ${index + 1} is not an object.`);
+  if (!isRecord(value)) throw new ImportError(`task ${index + 1} is not an object.`);
   const { id, title, status, createdAt, resolvedAt, position } = value;
 
-  if (typeof id !== 'string' || id.length === 0) throw new ImportError(`Task ${index + 1} has no id.`);
+  if (typeof id !== 'string' || id.length === 0) throw new ImportError(`task ${index + 1} has no id.`);
   if (typeof title !== 'string' || title.trim().length === 0) {
-    throw new ImportError(`Task ${index + 1} has no title.`);
+    throw new ImportError(`task ${index + 1} has no title.`);
   }
   if (typeof status !== 'string' || !TASK_STATUSES.includes(status as TaskStatus)) {
-    throw new ImportError(`Task ${index + 1} has an unknown status.`);
+    throw new ImportError(`task ${index + 1} has an unknown status.`);
   }
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) {
-    throw new ImportError(`Task ${index + 1} has an invalid creation date.`);
+    throw new ImportError(`task ${index + 1} has an invalid creation date.`);
   }
   if (resolvedAt !== null && (typeof resolvedAt !== 'number' || !Number.isFinite(resolvedAt))) {
-    throw new ImportError(`Task ${index + 1} has an invalid resolution date.`);
+    throw new ImportError(`task ${index + 1} has an invalid resolution date.`);
   }
   if (typeof position !== 'number' || !Number.isInteger(position) || position < 0) {
-    throw new ImportError(`Task ${index + 1} has an invalid slot.`);
+    throw new ImportError(`task ${index + 1} has an invalid slot.`);
   }
 
   return {
@@ -71,30 +71,39 @@ function parseTask(value: unknown, index: number): Task {
   };
 }
 
+/**
+ * Shared with the persisted-snapshot reader. Local storage is external input
+ * too: a row written by an older build, a partial write or a hand-edited dev
+ * value must not reach the repository as a `Task` because the JSON parsed.
+ */
+export function parseTaskList(value: unknown): Task[] {
+  if (!Array.isArray(value)) throw new ImportError('that export has no task list.');
+  const tasks = value.map(parseTask);
+  const ids = new Set<string>();
+  for (const task of tasks) {
+    if (ids.has(task.id)) throw new ImportError(`duplicate task id "${task.id}".`);
+    ids.add(task.id);
+  }
+  return tasks;
+}
+
 export function parseExportDocument(raw: string): ExportDocument {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new ImportError('That file is not valid JSON.');
+    throw new ImportError('that file is not valid JSON.');
   }
 
-  if (!isRecord(parsed)) throw new ImportError('That file is not a do export.');
-  if (parsed.app !== 'do') throw new ImportError('That file was not exported by do.');
+  if (!isRecord(parsed)) throw new ImportError('that file is not a do export.');
+  if (parsed.app !== 'do') throw new ImportError('that file was not exported by do.');
   if (parsed.version !== EXPORT_VERSION) {
-    throw new ImportError(`Unsupported export version ${String(parsed.version)}.`);
+    throw new ImportError(`unsupported export version ${String(parsed.version)}.`);
   }
   if (typeof parsed.exportedAt !== 'number' || !Number.isFinite(parsed.exportedAt)) {
-    throw new ImportError('That export has no export date.');
+    throw new ImportError('that export has no export date.');
   }
-  if (!Array.isArray(parsed.tasks)) throw new ImportError('That export has no task list.');
-
-  const tasks = parsed.tasks.map(parseTask);
-  const ids = new Set<string>();
-  for (const task of tasks) {
-    if (ids.has(task.id)) throw new ImportError(`Duplicate task id "${task.id}".`);
-    ids.add(task.id);
-  }
+  const tasks = parseTaskList(parsed.tasks);
 
   return { version: EXPORT_VERSION, app: 'do', exportedAt: parsed.exportedAt, tasks };
 }

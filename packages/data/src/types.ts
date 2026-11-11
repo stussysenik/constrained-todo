@@ -26,7 +26,7 @@ export interface TaskRepository {
 export class CapacityError extends Error {
   readonly code = 'capacity' as const;
   constructor(max: number) {
-    super(`All ${max} slots are taken.`);
+    super(`all ${max} slots are taken.`);
     this.name = 'CapacityError';
   }
 }

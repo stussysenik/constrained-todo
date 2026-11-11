@@ -39,7 +39,7 @@ const STATUSES: readonly TaskStatus[] = ['active', 'done', 'abandoned'];
 
 function toTask(row: TaskRow): Task {
   if (!STATUSES.includes(row.status as TaskStatus)) {
-    throw new StorageError(`Unknown task status "${row.status}"`);
+    throw new StorageError(`unknown task status "${row.status}"`);
   }
   return {
     id: row.id,
@@ -113,7 +113,7 @@ export async function openSqliteTaskRepository(options: SqliteRepositoryOptions)
       );
       if (Number(result.changes) === 0) throw new CapacityError(maxActive);
       const row = await db.getFirstAsync<TaskRow>('SELECT * FROM tasks WHERE id = ?', id);
-      if (!row) throw new StorageError('Task was written but could not be read back.');
+      if (!row) throw new StorageError('task was written but could not be read back.');
       return toTask(row);
     },
     async resolve(id: string, resolution: Resolution) {

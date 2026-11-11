@@ -141,7 +141,7 @@ describe.each(adapters)('repository contract (%s)', (_name, createHarness) => {
     const { repo, close } = await createHarness();
     const a = await repo.add('a');
     const b = await repo.add('b');
-    await repo.add('c');
+    const c = await repo.add('c');
     await repo.resolve(b.id, 'done');
 
     await repo.restore(b, 1);
@@ -150,6 +150,8 @@ describe.each(adapters)('repository contract (%s)', (_name, createHarness) => {
     expect(active.map((task) => task.position)).toEqual([0, 1, 2]);
     expect(active[1]?.resolvedAt).toBeNull();
     expect(a.id).not.toBe(b.id);
+    expect((await repo.listAll()).map((task) => task.id).sort()).toEqual([a.id, b.id, c.id].sort());
+    expect(await repo.listResolved()).toEqual([]);
     close();
   });
 

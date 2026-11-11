@@ -35,7 +35,7 @@ describe('export documents', () => {
     expect(() => parseExportDocument('not json')).toThrow(ImportError);
     expect(() => parseExportDocument('{"app":"other"}')).toThrow(/not exported by do/);
     expect(() => parseExportDocument('{"app":"do","version":99,"exportedAt":1,"tasks":[]}')).toThrow(
-      /Unsupported export version/,
+      /unsupported export version/,
     );
   });
 
@@ -51,7 +51,7 @@ describe('export documents', () => {
 
   it('rejects duplicate ids', () => {
     const document = { app: 'do', version: EXPORT_VERSION, exportedAt: 1, tasks: [task, task] };
-    expect(() => parseExportDocument(JSON.stringify(document))).toThrow(/Duplicate task id/);
+    expect(() => parseExportDocument(JSON.stringify(document))).toThrow(/duplicate task id/);
   });
 
   it('accepts an empty task list', () => {

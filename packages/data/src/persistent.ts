@@ -1,4 +1,5 @@
 import type { Resolution, Task } from '@do/domain';
+import { parseTaskList } from './export';
 import { createMemoryTaskRepository } from './memory';
 import { StorageError, type RepositoryOptions, type TaskRepository } from './types';
 
@@ -18,6 +19,10 @@ interface Snapshot {
   readonly tasks: readonly Task[];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * The browser adapter: SQLite does not exist on web, so the same reference
  * store is snapshotted into key-value storage after every mutation. Writes are
@@ -33,9 +38,9 @@ export async function openPersistentTaskRepository(
   const raw = await storage.getItem(key);
   if (raw) {
     try {
-      const parsed = JSON.parse(raw) as Snapshot;
-      if (parsed.version === 1 && Array.isArray(parsed.tasks)) {
-        await core.replaceAll(parsed.tasks);
+      const parsed: unknown = JSON.parse(raw);
+      if (isRecord(parsed) && parsed.version === 1) {
+        await core.replaceAll(parseTaskList(parsed.tasks));
       }
     } catch {
       // A corrupt snapshot must not brick the app; start clean and overwrite it.
@@ -49,7 +54,7 @@ export async function openPersistentTaskRepository(
       try {
         await storage.setItem(key, JSON.stringify({ version: 1, tasks: await core.listAll() } satisfies Snapshot));
       } catch (cause) {
-        throw new StorageError('Could not save to device storage.', { cause });
+        throw new StorageError('could not save to device storage.', { cause });
       }
     });
     return queue;

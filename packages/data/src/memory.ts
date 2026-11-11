@@ -62,15 +62,16 @@ export function createMemoryTaskRepository(options: RepositoryOptions = {}): Tas
       );
     },
     async restore(task: Task, index?: number) {
-      if (activeCount() >= maxActive) throw new CapacityError(maxActive);
-      const active = activeSorted();
-      const safeIndex = Math.min(Math.max(index ?? active.length, 0), active.length);
-      const reordered: Task[] = active.map((entry, position) => ({
+      const others = tasks.filter((entry) => entry.id !== task.id);
+      const otherActive = others.filter((entry) => entry.status === 'active').sort(compareTasks);
+      if (otherActive.length >= maxActive) throw new CapacityError(maxActive);
+      const safeIndex = Math.min(Math.max(index ?? otherActive.length, 0), otherActive.length);
+      const reordered: Task[] = otherActive.map((entry, position) => ({
         ...entry,
         position: position >= safeIndex ? position + 1 : position,
       }));
       const restored: Task = { ...task, status: 'active', resolvedAt: null, position: safeIndex };
-      const resolved = tasks.filter((entry) => entry.status !== 'active');
+      const resolved = others.filter((entry) => entry.status !== 'active');
       tasks = [...reordered, restored, ...resolved];
     },
     async replaceAll(next: readonly Task[]) {
