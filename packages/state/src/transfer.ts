@@ -72,7 +72,7 @@ export const transferMachine = setup({
     }),
     setPreview: assign({ preview: ({ event }) => (event as { output?: ImportPreview }).output ?? null }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Something went wrong with that file.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'something went wrong with that file.'),
     }),
     clear: assign({ exportResult: null, importContents: null, preview: null, error: null }),
   },

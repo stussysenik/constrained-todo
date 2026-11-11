@@ -80,7 +80,7 @@ export const captureMachine = setup({
       },
     }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Could not save that task.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'could not save that task.'),
     }),
     reset: assign({ draft: '', issue: null, error: null }),
   },

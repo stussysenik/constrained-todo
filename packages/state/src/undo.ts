@@ -57,7 +57,7 @@ export const undoMachine = setup({
     keep: assign({ item: ({ event }) => (event.type === 'SHOW' ? event.item : null), error: null }),
     forget: assign({ item: null, error: null }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Could not restore that task.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'could not restore that task.'),
     }),
   },
 }).createMachine({

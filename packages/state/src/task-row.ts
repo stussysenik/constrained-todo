@@ -84,7 +84,7 @@ export const taskRowMachine = setup({
       },
     }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Could not update that task.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'could not update that task.'),
     }),
     clearError: assign({ error: null }),
     notifyArmed: ({ context }) => context.ports.onArmed?.(context.armed),
@@ -140,7 +140,7 @@ export const taskRowMachine = setup({
           actions: [
             'setError',
             ({ context, event }) => {
-              const message = errorMessage((event as { error?: unknown }).error, 'Could not update that task.');
+              const message = errorMessage((event as { error?: unknown }).error, 'could not update that task.');
               context.ports.onError?.(message);
             },
           ],

@@ -54,7 +54,7 @@ export const appMachine = setup({
       error: null,
     }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Could not open your task list.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'could not open your task list.'),
     }),
   },
 }).createMachine({

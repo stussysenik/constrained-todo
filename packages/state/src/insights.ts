@@ -51,7 +51,7 @@ export const insightsMachine = setup({
       error: null,
     }),
     setError: assign({
-      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'Could not read your history.'),
+      error: ({ event }) => errorMessage((event as { error?: unknown }).error, 'could not read your history.'),
     }),
   },
 }).createMachine({
