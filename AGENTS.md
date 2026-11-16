@@ -1,4 +1,6 @@
 # AGENTS.md
+> Governance: project deltas from the global bases (`~/Desktop/opencode-setup/AGENTS.md` for OpenCode, `~/Desktop/claude-md/CLAUDE.md` for Claude Code); this file wins on conflict. This file is a design decision — propose, quote the diff, wait for yes, then edit.
+
 
 Guidance for humans and coding agents working in this repository. Read this first;
 `apps/mobile/AGENTS.md` adds Expo-specific notes, and `docs/` holds the long form.
